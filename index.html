@@ -3013,12 +3013,12 @@
 
         // Top header band
         doc.setFillColor(...NV);
-        doc.rect(0, 0, W, 42, "F");
+        doc.rect(0, 0, W, 50, "F");
 
         // Logo
         if (LOGOSRC) {
           try {
-            doc.addImage(LOGOSRC, LOGOFORMAT, 10, 5, 28, 28);
+            doc.addImage(LOGOSRC, LOGOFORMAT, 10, 7, 28, 28);
           } catch (e) {
             // ignore image error
           }
@@ -3034,8 +3034,23 @@
         doc.setFont("helvetica", "normal");
         doc.setTextColor(180, 210, 200);
         doc.text("Smart Security. Trusted Protection.", 42, 20);
-        doc.text("EPABX CCTV Door Phone", 42, 26);
-        doc.text("v.securetechsolution@gmail.com", 42, 32);
+doc.text("EPABX CCTV Door Phone", 42, 26);
+doc.text("v.securetechsolution@gmail.com", 42, 32);
+
+doc.setFontSize(7.5);
+doc.setFont("helvetica", "bold");
+doc.setTextColor(210, 230, 220);
+doc.text(
+  "Bank: Canara Bank  |  A/c Holder: Pratyush Jha",
+  42,
+  39,
+);
+
+doc.text(
+  "A/c No.: 110178631879  |  IFSC: CNRB0008597",
+  42,
+  45,
+);
 
         // Document title / meta
         doc.setTextColor(...WH);
@@ -3051,13 +3066,13 @@
 
         // Thin teal divider
         doc.setFillColor(...TL);
-        doc.rect(0, 42, W, 2, "F");
+        doc.rect(0, 50, W, 2, "F");
 
         // Client box
         doc.setFontSize(7);
         doc.setFont("helvetica", "bold");
         doc.setTextColor(...MT);
-        doc.text("BILL TO CLIENT", 17, 57);
+        doc.text("BILL TO CLIENT", 17, 65);
 
         doc.setFontSize(11);
         doc.setFont("helvetica", "bold");
@@ -3084,13 +3099,13 @@
         const boxH = Math.max(28, 18 + boxTextHeight);
 
         doc.setFillColor(...LG);
-        doc.roundedRect(10, 50, W - 20, boxH, 3, 3, "F");
+        doc.roundedRect(10, 58, W - 20, boxH, 3, 3, "F");
         doc.setFillColor(...TL);
-        doc.rect(10, 50, 3, boxH, "F");
+        doc.rect(10, 58, 3, boxH, "F");
 
-        doc.text(nameLines, 17, 64);
+        doc.text(nameLines, 17, 72);
 
-        let cy = 64 + nameLines.length * 5 + 2;
+        let cy = 72 + nameLines.length * 5 + 2;
 
         doc.setFontSize(8.5);
         doc.setFont("helvetica", "normal");
@@ -3121,7 +3136,7 @@
         ]);
 
         doc.autoTable({
-          startY: 50 + boxH + 8,
+          startY: 58 + boxH + 8,
           head,
           body,
           styles: {
@@ -3210,66 +3225,74 @@
 
         y = ty + 8;
 
-        // Terms & Conditions
-        if (d.notes && d.notes.trim()) {
-          const x = 10;
-          const boxW = W - 20;
-          const textW = W - 32;
+// TERMS & CONDITIONS
+if (d.notes && d.notes.trim()) {
+  const x = 10;
+  const boxW = W - 20;
+  const textW = W - 24;
 
-          const termLines = [];
+  // Convert terms into wrapped lines
+  const termLines = [];
 
-          d.notes.split(/\r?\n/).forEach((term) => {
-            const wrappedLines = doc.splitTextToSize(term.trim(), textW);
+  d.notes.split(/\r?\n/).forEach((term) => {
+    const lines = doc.splitTextToSize(term.trim(), textW);
+    lines.forEach((line) => termLines.push(line));
+  });
 
-            wrappedLines.forEach((line) => {
-              termLines.push(line);
-            });
-          });
+  const lineH = 3.8;
+  const titleH = 7;
+  const topPad = 4;
+  const gap = 2;
+  const bottomPad = 4;
 
-          const lineH = 4.1;
-          const titleH = 7;
-          const topPad = 4;
-          const gap = 2;
-          const bottomPad = 4;
+  const termsH =
+    topPad +
+    titleH +
+    gap +
+    termLines.length * lineH +
+    bottomPad;
 
-          const termsH =
-            topPad + titleH + gap + termLines.length * lineH + bottomPad;
+  // Footer line is at H - 16
+  const footerTop = H - 16;
+  const bottomGap = 5;
 
-          const footerTop = H - 16;
-          const highestValidY = footerTop - termsH - 6;
+  // Put terms at the bottom of the current page
+  let termsY = footerTop - termsH - bottomGap;
 
-          // Put terms as low as possible without overlapping the footer.
-          let termsY = highestValidY;
+  // If terms overlap the totals/content, move them to a new page
+  if (termsY <= y + 5) {
+    doc.addPage();
 
-          if (termsY < 10) {
-            doc.addPage();
-            termsY = 18;
-          }
+    // Put terms at the bottom of the new page
+    termsY = footerTop - termsH - bottomGap;
+  }
 
-          // Terms box
-          doc.setFillColor(255, 252, 235);
-          doc.setDrawColor(220, 196, 120);
-          doc.setLineWidth(0.5);
-          doc.roundedRect(x, termsY, boxW, termsH, 3, 3, "FD");
+  // Draw the Terms & Conditions box once
+  doc.setFillColor(255, 252, 235);
+  doc.setDrawColor(220, 196, 120);
+  doc.setLineWidth(0.5);
+  doc.roundedRect(x, termsY, boxW, termsH, 3, 3, "FD");
 
-          // Terms heading
-          doc.setTextColor(128, 101, 45);
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(9.2);
-          doc.text("TERMS & CONDITIONS", 16, termsY + 5.5);
+  // Heading
+  doc.setTextColor(128, 101, 45);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9);
+  doc.text("TERMS & CONDITIONS", 16, termsY + 5.5);
 
-          // Terms content
-          let currentY = termsY + 13;
+  // Terms text
+  doc.setTextColor(95, 75, 37);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.8);
 
-          doc.setTextColor(95, 75, 37);
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(8);
+  let currentY = termsY + 13;
 
-          termLines.forEach((line) => {
-            doc.text(line, 16, currentY);
-            currentY += lineH;
-          });
-        }
+  termLines.forEach((line) => {
+    doc.text(line, 16, currentY);
+    currentY += lineH;
+  });
+}
+
+
         // Footer on every page
         const pages = doc.internal.getNumberOfPages();
         for (let p = 1; p <= pages; p++) {
