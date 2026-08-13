@@ -899,12 +899,19 @@
         line-height: 1.7;
       }
       .pvnlbl {
-        font-size: 0.65rem;
-        font-weight: 700;
+        font-size: 0.82rem;
+        font-weight: 800;
         text-transform: uppercase;
         letter-spacing: 0.08em;
-        color: #9a7c3a;
-        margin-bottom: 0.28rem;
+        color: #80652d;
+        margin-bottom: 0.45rem;
+      }
+
+      .pvterms-body {
+        font-size: 0.84rem;
+        font-weight: 700;
+        line-height: 1.75;
+        color: #5f4b25;
       }
       .drive-info {
         background: linear-gradient(135deg, #e8f5e9, #e3f2fd);
@@ -2722,10 +2729,17 @@
         renderMetrics();
       }
       function clearForm() {
-        ["cn", "cp", "cs", "ca"].forEach(
-          (id) => (document.getElementById(id).value = ""),
-        );
-        document.getElementById("dn").value = defaultTerms(); // <— here
+        ["cn", "cp", "ca"].forEach((id) => {
+          const element = document.getElementById(id);
+          if (element) element.value = "";
+        });
+
+        const docType =
+          document.getElementById("doc-type").value || "Quotation";
+        const notesElement = document.getElementById("dn");
+
+        notesElement.value = defaultTermsFor(docType);
+        delete notesElement.dataset.userEdited;
 
         document.getElementById("items-body").innerHTML = "";
         iCount = 0;
@@ -2741,17 +2755,16 @@
         if (type === "Quotation") {
           return [
             "1. Goods once sold will not be taken back or exchanged.",
-            "2. Payment to be made in favour of 'Pratyush Jha' – Canara Bank A/c 110178631879, IFSC CNRB0008597.",
+            "2. Payment to be made in favour of Pratyush Jha – Canara Bank A/c 110178631879, IFSC CNRB0008597.",
             "3. 50% of the total amount shall be paid in advance at the time of placing/confirming the order. The balance 50% shall be payable as per the agreed payment terms.",
             "4. This quotation is valid for a period of 10 days from the date of quotation. After the expiry of this period, the prices and terms mentioned herein shall be subject to revision.",
             "5. All disputes are subject to Delhi jurisdiction only.",
           ].join("\n");
         }
 
-        // Invoice / Bill
         return [
           "1. Goods once sold will not be taken back or exchanged.",
-          "2. Payment to be made in favour of 'Pratyush Jha' – Canara Bank A/c 110178631879, IFSC CNRB0008597.",
+          "2. Payment to be made in favour of Pratyush Jha – Canara Bank A/c 110178631879, IFSC CNRB0008597.",
           "3. Interest @ 18% p.a. will be charged if payment is not made within the stipulated time.",
           "4. All disputes are subject to Delhi jurisdiction only.",
         ].join("\n");
@@ -2901,8 +2914,13 @@
         const notesHtml = d.notes
           ? `
       <div class="pvnotes">
-        <div class="pvnlbl">Terms & Conditions</div>
-        <div>${d.notes.replace(/\n/g, "<br>")}</div>
+        <div class="pvnlbl">TERMS & CONDITIONS</div>
+        <div class="pvterms-body">
+          ${d.notes
+            .split(/\r?\n/)
+            .map((line) => `<strong>${line}</strong>`)
+            .join("<br>")}
+        </div>
       </div>`
           : "";
 
@@ -2975,283 +2993,307 @@
   `;
       }
       function generatePDF(d) {
-  const jsPDF = window.jspdf.jsPDF;
-  const doc = new jsPDF({
-    orientation: "portrait",
-    unit: "mm",
-    format: "a4",
-  });
+        const jsPDF = window.jspdf.jsPDF;
+        const doc = new jsPDF({
+          orientation: "portrait",
+          unit: "mm",
+          format: "a4",
+        });
 
-  const W = doc.internal.pageSize.getWidth();
-  const H = doc.internal.pageSize.getHeight();
+        const W = doc.internal.pageSize.getWidth();
+        const H = doc.internal.pageSize.getHeight();
 
-  // Colors
-  const NV = [13, 34, 64]; // navy
-  const TL = [27, 122, 94]; // teal line
-  const WH = [255, 255, 255];
-  const LG = [242, 245, 250];
-  const MT = [108, 120, 148];
-  const TX = [26, 37, 83];
+        // Colors
+        const NV = [13, 34, 64]; // navy
+        const TL = [27, 122, 94]; // teal line
+        const WH = [255, 255, 255];
+        const LG = [242, 245, 250];
+        const MT = [108, 120, 148];
+        const TX = [26, 37, 83];
 
-  // Top header band
-  doc.setFillColor(...NV);
-  doc.rect(0, 0, W, 42, "F");
+        // Top header band
+        doc.setFillColor(...NV);
+        doc.rect(0, 0, W, 42, "F");
 
-  // Logo
-  if (LOGOSRC) {
-    try {
-      doc.addImage(LOGOSRC, LOGOFORMAT, 10, 5, 28, 28);
-    } catch (e) {
-      // ignore image error
-    }
-  }
+        // Logo
+        if (LOGOSRC) {
+          try {
+            doc.addImage(LOGOSRC, LOGOFORMAT, 10, 5, 28, 28);
+          } catch (e) {
+            // ignore image error
+          }
+        }
 
-  // Company text
-  doc.setTextColor(...WH);
-  doc.setFontSize(13);
-  doc.setFont("helvetica", "bold");
-  doc.text("Vaibhav SecureTech Solution", 42, 14);
+        // Company text
+        doc.setTextColor(...WH);
+        doc.setFontSize(13);
+        doc.setFont("helvetica", "bold");
+        doc.text("Vaibhav SecureTech Solution", 42, 14);
 
-  doc.setFontSize(8);
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(180, 210, 200);
-  doc.text("Smart Security. Trusted Protection.", 42, 20);
-  doc.text("EPABX CCTV Door Phone", 42, 26);
-  doc.text("v.securetechsolution@gmail.com", 42, 32);
+        doc.setFontSize(8);
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(180, 210, 200);
+        doc.text("Smart Security. Trusted Protection.", 42, 20);
+        doc.text("EPABX CCTV Door Phone", 42, 26);
+        doc.text("v.securetechsolution@gmail.com", 42, 32);
 
-  // Document title / meta
-  doc.setTextColor(...WH);
-  doc.setFontSize(15);
-  doc.setFont("helvetica", "bold");
-  doc.text(d.type.toUpperCase(), W - 12, 14, { align: "right" });
+        // Document title / meta
+        doc.setTextColor(...WH);
+        doc.setFontSize(15);
+        doc.setFont("helvetica", "bold");
+        doc.text(d.type.toUpperCase(), W - 12, 14, { align: "right" });
 
-  doc.setFontSize(8.5);
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(180, 210, 200);
-  doc.text(`No. ${d.number}`, W - 12, 22, { align: "right" });
-  doc.text(`Date: ${fD(d.date)}`, W - 12, 29, { align: "right" });
+        doc.setFontSize(8.5);
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(180, 210, 200);
+        doc.text(`No. ${d.number}`, W - 12, 22, { align: "right" });
+        doc.text(`Date: ${fD(d.date)}`, W - 12, 29, { align: "right" });
 
-  // Thin teal divider
-  doc.setFillColor(...TL);
-  doc.rect(0, 42, W, 2, "F");
+        // Thin teal divider
+        doc.setFillColor(...TL);
+        doc.rect(0, 42, W, 2, "F");
 
-  // Client box
-  doc.setFontSize(7);
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(...MT);
-  doc.text("BILL TO CLIENT", 17, 57);
+        // Client box
+        doc.setFontSize(7);
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(...MT);
+        doc.text("BILL TO CLIENT", 17, 57);
 
-  doc.setFontSize(11);
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(...NV);
+        doc.setFontSize(11);
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(...NV);
 
-  const clientName = d.clientName || "Client / Company Name";
-  const phoneLine = d.clientPhone ? `Phone: ${d.clientPhone}` : "";
-  const addrLabel = "Address:";
-  const addrText = d.clientAddress || "";
+        const clientName = d.clientName || "Client / Company Name";
+        const phoneLine = d.clientPhone ? `Phone: ${d.clientPhone}` : "";
+        const addrLabel = "Address:";
+        const addrText = d.clientAddress || "";
 
-  const nameLines = doc.splitTextToSize(clientName, W - 45);
-  const phoneLines = phoneLine ? doc.splitTextToSize(phoneLine, W - 45) : [];
-  const addressLines = addrText ? doc.splitTextToSize(addrText, W - 45) : [];
+        const nameLines = doc.splitTextToSize(clientName, W - 45);
+        const phoneLines = phoneLine
+          ? doc.splitTextToSize(phoneLine, W - 45)
+          : [];
+        const addressLines = addrText
+          ? doc.splitTextToSize(addrText, W - 45)
+          : [];
 
-  const boxTextHeight =
-    nameLines.length * 5 +
-    (phoneLines.length ? phoneLines.length * 4 + 2 : 0) +
-    (addressLines.length ? addressLines.length * 4 + 2 : 0);
+        const boxTextHeight =
+          nameLines.length * 5 +
+          (phoneLines.length ? phoneLines.length * 4 + 2 : 0) +
+          (addressLines.length ? addressLines.length * 4 + 2 : 0);
 
-  const boxH = Math.max(28, 18 + boxTextHeight);
+        const boxH = Math.max(28, 18 + boxTextHeight);
 
-  doc.setFillColor(...LG);
-  doc.roundedRect(10, 50, W - 20, boxH, 3, 3, "F");
-  doc.setFillColor(...TL);
-  doc.rect(10, 50, 3, boxH, "F");
+        doc.setFillColor(...LG);
+        doc.roundedRect(10, 50, W - 20, boxH, 3, 3, "F");
+        doc.setFillColor(...TL);
+        doc.rect(10, 50, 3, boxH, "F");
 
-  doc.text(nameLines, 17, 64);
+        doc.text(nameLines, 17, 64);
 
-  let cy = 64 + nameLines.length * 5 + 2;
+        let cy = 64 + nameLines.length * 5 + 2;
 
-  doc.setFontSize(8.5);
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(...MT);
+        doc.setFontSize(8.5);
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(...MT);
 
-  if (phoneLine) {
-    doc.text(phoneLines, 17, cy);
-    cy += phoneLines.length * 4 + 2;
-  }
+        if (phoneLine) {
+          doc.text(phoneLines, 17, cy);
+          cy += phoneLines.length * 4 + 2;
+        }
 
-  if (addrText) {
-    doc.text(addrLabel, 17, cy);
-    cy += 5;
-    doc.text(addressLines, 17, cy);
-  }
+        if (addrText) {
+          doc.text(addrLabel, 17, cy);
+          cy += 5;
+          doc.text(addressLines, 17, cy);
+        }
 
-  // Items table
-  const head = [["#", "Description", "Brand Model", "Qty", "Unit Rs.", "Total Rs."]];
-  const body = d.items.map((it, i) => [
-    i + 1,
-    it.desc,
-    it.brand,
-    it.qty,
-    fV(it.price),
-    fV(it.total),
-  ]);
+        // Items table
+        const head = [
+          ["#", "Description", "Brand Model", "Qty", "Unit Rs.", "Total Rs."],
+        ];
+        const body = d.items.map((it, i) => [
+          i + 1,
+          it.desc,
+          it.brand,
+          it.qty,
+          fV(it.price),
+          fV(it.total),
+        ]);
 
-  doc.autoTable({
-    startY: 50 + boxH + 8,
-    head,
-    body,
-    styles: {
-      font: "helvetica",
-      fontSize: 9,
-      cellPadding: { top: 3, bottom: 3, left: 4, right: 4 },
-      textColor: TX,
-      lineColor: [220, 227, 239],
-      lineWidth: 0.2,
-      overflow: "linebreak",
-      valign: "middle",
-    },
-    headStyles: {
-      fillColor: NV,
-      textColor: WH,
-      fontStyle: "bold",
-      fontSize: 8,
-    },
-    columnStyles: {
-      0: {
-        cellWidth: 14,
-        halign: "center",
-        valign: "middle",
-        fontSize: 8,
-        cellPadding: 2,
-      },
-      1: { cellWidth: "auto" },
-      2: { cellWidth: 34 },
-      3: { cellWidth: 14, halign: "center" },
-      4: { cellWidth: 28, halign: "right" },
-      5: {
-        cellWidth: 28,
-        halign: "right",
-        fontStyle: "bold",
-        textColor: NV,
-      },
-    },
-    alternateRowStyles: { fillColor: [248, 250, 253] },
-    margin: { left: 10, right: 10 },
-  });
+        doc.autoTable({
+          startY: 50 + boxH + 8,
+          head,
+          body,
+          styles: {
+            font: "helvetica",
+            fontSize: 9,
+            cellPadding: { top: 3, bottom: 3, left: 4, right: 4 },
+            textColor: TX,
+            lineColor: [220, 227, 239],
+            lineWidth: 0.2,
+            overflow: "linebreak",
+            valign: "middle",
+          },
+          headStyles: {
+            fillColor: NV,
+            textColor: WH,
+            fontStyle: "bold",
+            fontSize: 8,
+          },
+          columnStyles: {
+            0: {
+              cellWidth: 14,
+              halign: "center",
+              valign: "middle",
+              fontSize: 8,
+              cellPadding: 2,
+            },
+            1: { cellWidth: "auto" },
+            2: { cellWidth: 34 },
+            3: { cellWidth: 14, halign: "center" },
+            4: { cellWidth: 28, halign: "right" },
+            5: {
+              cellWidth: 28,
+              halign: "right",
+              fontStyle: "bold",
+              textColor: NV,
+            },
+          },
+          alternateRowStyles: { fillColor: [248, 250, 253] },
+          margin: { left: 10, right: 10 },
+        });
 
-  let y = doc.lastAutoTable.finalY + 6;
+        let y = doc.lastAutoTable.finalY + 6;
 
-  // Totals block
-  const totW = 88;
-  const totX = W - 10 - totW;
-  const totH = d.gstOn ? 34 : 24;
+        // Totals block
+        const totW = 88;
+        const totX = W - 10 - totW;
+        const totH = d.gstOn ? 34 : 24;
 
-  const usableBottomForTotals = H - 40; // leave space for footer & maybe terms
-  if (y + totH > usableBottomForTotals) {
-    doc.addPage();
-    y = 18;
-  }
+        const usableBottomForTotals = H - 40; // leave space for footer & maybe terms
+        if (y + totH > usableBottomForTotals) {
+          doc.addPage();
+          y = 18;
+        }
 
-  doc.setFillColor(...LG);
-  doc.roundedRect(totX, y, totW, totH, 3, 3, "F");
+        doc.setFillColor(...LG);
+        doc.roundedRect(totX, y, totW, totH, 3, 3, "F");
 
-  let ty = y + 8;
+        let ty = y + 8;
 
-  doc.setFontSize(9);
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(...MT);
-  doc.text("Subtotal", totX + 5, ty);
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(...TX);
-  doc.text(`Rs. ${fV(d.sub)}`, W - 12, ty, { align: "right" });
+        doc.setFontSize(9);
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(...MT);
+        doc.text("Subtotal", totX + 5, ty);
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(...TX);
+        doc.text(`Rs. ${fV(d.sub)}`, W - 12, ty, { align: "right" });
 
-  if (d.gstOn) {
-    ty += 9;
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(...MT);
-    doc.text(`GST ${d.gstRate}%`, totX + 5, ty);
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(...TX);
-    doc.text(`Rs. ${fV(d.gst)}`, W - 12, ty, { align: "right" });
-  }
+        if (d.gstOn) {
+          ty += 9;
+          doc.setFont("helvetica", "normal");
+          doc.setTextColor(...MT);
+          doc.text(`GST ${d.gstRate}%`, totX + 5, ty);
+          doc.setFont("helvetica", "bold");
+          doc.setTextColor(...TX);
+          doc.text(`Rs. ${fV(d.gst)}`, W - 12, ty, { align: "right" });
+        }
 
-  ty += 6;
-  doc.setFillColor(...TL);
-  doc.roundedRect(totX, ty, totW, 12, 2, 2, "F");
-  doc.setTextColor(...WH);
-  doc.setFontSize(9.5);
-  doc.setFont("helvetica", "bold");
-  doc.text("GRAND TOTAL", totX + 5, ty + 8);
-  doc.text(`Rs. ${fV(d.grand)}`, W - 12, ty + 8, { align: "right" });
+        ty += 6;
+        doc.setFillColor(...TL);
+        doc.roundedRect(totX, ty, totW, 12, 2, 2, "F");
+        doc.setTextColor(...WH);
+        doc.setFontSize(9.5);
+        doc.setFont("helvetica", "bold");
+        doc.text("GRAND TOTAL", totX + 5, ty + 8);
+        doc.text(`Rs. ${fV(d.grand)}`, W - 12, ty + 8, { align: "right" });
 
-  y = ty + 8;
+        y = ty + 8;
 
- // TERMS & CONDITIONS
-if (d.notes) {
-  const x = 10;
-  const boxW = W - 20;
-  const textW = W - 24;
+        // Terms & Conditions
+        if (d.notes && d.notes.trim()) {
+          const x = 10;
+          const boxW = W - 20;
+          const textW = W - 32;
 
-  const nl = doc.splitTextToSize(d.notes, textW);
-  const lineH = 3.15;
-  const titleH = 4.5;
-  const topPad = 4;
-  const gap = 2;
-  const bottomPad = 3;
+          const termLines = [];
 
-  const termsH = topPad + titleH + gap + nl.length * lineH + bottomPad;
+          d.notes.split(/\r?\n/).forEach((term) => {
+            const wrappedLines = doc.splitTextToSize(term.trim(), textW);
 
-  const footerTop = H - 16;
-  const highestValidY = footerTop - termsH - 6;
+            wrappedLines.forEach((line) => {
+              termLines.push(line);
+            });
+          });
 
-  // Put it as low as possible on the current page without overlap
-  // If that position would be above the content, use next page.
-  let termsY = highestValidY;
+          const lineH = 4.1;
+          const titleH = 7;
+          const topPad = 4;
+          const gap = 2;
+          const bottomPad = 4;
 
-  if (termsY < 10) {
-    doc.addPage();
-    termsY = 18;
-  }
+          const termsH =
+            topPad + titleH + gap + termLines.length * lineH + bottomPad;
 
-  doc.setFillColor(255, 252, 235);
-  doc.setDrawColor(220, 196, 120);
-  doc.setLineWidth(0.5);
-  doc.roundedRect(x, termsY, boxW, termsH, 3, 3, "FD");
+          const footerTop = H - 16;
+          const highestValidY = footerTop - termsH - 6;
 
-  doc.setFontSize(7);
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(154, 124, 58);
-  doc.text("TERMS & CONDITIONS", 16, termsY + 5);
+          // Put terms as low as possible without overlapping the footer.
+          let termsY = highestValidY;
 
-  doc.setFontSize(7.6);
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(100, 80, 30);
-  doc.text(nl, 16, termsY + 10);
-}
-  // Footer on every page
-  const pages = doc.internal.getNumberOfPages();
-  for (let p = 1; p <= pages; p++) {
-    doc.setPage(p);
-    doc.setDrawColor(...TL);
-    doc.setLineWidth(0.5);
-    doc.line(10, H - 16, W - 10, H - 16);
+          if (termsY < 10) {
+            doc.addPage();
+            termsY = 18;
+          }
 
-    doc.setFillColor(...NV);
-    doc.rect(0, H - 13, W, 13, "F");
+          // Terms box
+          doc.setFillColor(255, 252, 235);
+          doc.setDrawColor(220, 196, 120);
+          doc.setLineWidth(0.5);
+          doc.roundedRect(x, termsY, boxW, termsH, 3, 3, "FD");
 
-    doc.setTextColor(160, 190, 210);
-    doc.setFontSize(7.5);
-    doc.setFont("helvetica", "normal");
-    doc.text(
-      "Vaibhav SecureTech Solution  v.securetechsolution@gmail.com",
-      12,
-      H - 6
-    );
-    doc.text(`Page ${p} of ${pages}`, W - 12, H - 6, { align: "right" });
-  }
+          // Terms heading
+          doc.setTextColor(128, 101, 45);
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(9.2);
+          doc.text("TERMS & CONDITIONS", 16, termsY + 5.5);
 
-  return doc;
-}
+          // Terms content
+          let currentY = termsY + 13;
+
+          doc.setTextColor(95, 75, 37);
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(8);
+
+          termLines.forEach((line) => {
+            doc.text(line, 16, currentY);
+            currentY += lineH;
+          });
+        }
+        // Footer on every page
+        const pages = doc.internal.getNumberOfPages();
+        for (let p = 1; p <= pages; p++) {
+          doc.setPage(p);
+          doc.setDrawColor(...TL);
+          doc.setLineWidth(0.5);
+          doc.line(10, H - 16, W - 10, H - 16);
+
+          doc.setFillColor(...NV);
+          doc.rect(0, H - 13, W, 13, "F");
+
+          doc.setTextColor(160, 190, 210);
+          doc.setFontSize(7.5);
+          doc.setFont("helvetica", "normal");
+          doc.text(
+            "Vaibhav SecureTech Solution  v.securetechsolution@gmail.com",
+            12,
+            H - 6,
+          );
+          doc.text(`Page ${p} of ${pages}`, W - 12, H - 6, { align: "right" });
+        }
+
+        return doc;
+      }
       function categoryClass(cat) {
         const c = (cat || "").toLowerCase();
         if (c.includes("travel")) return "cat-travel";
