@@ -35,7 +35,7 @@
 
       let records = [];
 
-const API_BASE = "http://127.0.0.1:5000/api";
+const API_BASE = "https://vaibhav-securetech-solutions.onrender.com/api";
 
 let backendSaveTimer = null;
 
