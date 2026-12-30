@@ -36,6 +36,7 @@
       let records = [];
 
 const API_BASE = "https://vaibhav-securetech-solutions.onrender.com/api";
+const COMPANY_ADDRESS = "Address: House Number - 293, Gali No. - 14, Anand Nagar, Nithari";
 
 let backendSaveTimer = null;
 
@@ -178,12 +179,29 @@ function save() {
       function ym(s) {
         return s ? s.slice(0, 7) : "";
       }
+      function hideModal(modal) {
+        if (!modal) return;
+        modal.classList.remove("open");
+        // Preview uses inline !important styles while opening. Clear them so
+        // the normal .modal-bg { display: none } rule can hide it again.
+        if (modal.id === "pv-modal") {
+          ["display", "visibility", "opacity", "z-index"].forEach((prop) =>
+            modal.style.removeProperty(prop),
+          );
+          const panel = modal.querySelector(".modal");
+          if (panel) {
+            ["display", "position", "z-index", "visibility", "opacity"].forEach(
+              (prop) => panel.style.removeProperty(prop),
+            );
+          }
+        }
+      }
       function closeMod(id) {
-        document.getElementById(id).classList.remove("open");
+        hideModal(document.getElementById(id));
       }
       document.querySelectorAll(".modal-bg").forEach((b) =>
         b.addEventListener("click", function (e) {
-          if (e.target === this) this.classList.remove("open");
+          if (e.target === this) hideModal(this);
         }),
       );
 
@@ -1077,13 +1095,57 @@ if (logEl) {
         renderMetrics();
       }
 
+      function preparePreviewData(data) {
+        if (!data || typeof data !== "object") {
+          throw new Error("Document data is missing.");
+        }
+        const safe = { ...data };
+        safe.items = Array.isArray(data.items) ? data.items.map(normalizeItem) : [];
+        safe.type = safe.type || "Quotation";
+        safe.number = safe.number || "Draft";
+        safe.date = safe.date || today();
+        safe.sub = Number(safe.sub || 0);
+        safe.gst = Number(safe.gst || 0);
+        safe.grand = Number(safe.grand ?? (safe.sub + safe.gst));
+        safe.gstRate = Number(safe.gstRate || 18);
+        safe.gstOn = Boolean(safe.gstOn);
+        return safe;
+      }
+
+      function openDocumentPreview(data) {
+        try {
+          const safeData = preparePreviewData(data);
+          currentPV = safeData;
+          document.getElementById("pv-title").textContent =
+            safeData.type + " Preview " + safeData.number;
+          const previewBody = document.getElementById("pv-body");
+          const previewModal = document.getElementById("pv-modal");
+          const previewPanel = previewModal?.querySelector(".modal");
+          if (!previewBody || !previewModal || !previewPanel) {
+            throw new Error("Preview modal elements are missing from the page.");
+          }
+
+          previewBody.innerHTML = buildPVHTML(safeData);
+          previewModal.classList.add("open");
+          // Force the preview layer above the app UI in case another stylesheet
+          // overrides the generic modal rules.
+          previewModal.style.setProperty("display", "flex", "important");
+          previewModal.style.setProperty("visibility", "visible", "important");
+          previewModal.style.setProperty("opacity", "1", "important");
+          previewModal.style.setProperty("z-index", "10000", "important");
+          previewPanel.style.setProperty("display", "block", "important");
+          previewPanel.style.setProperty("position", "relative", "important");
+          previewPanel.style.setProperty("z-index", "1", "important");
+          previewPanel.style.setProperty("visibility", "visible", "important");
+          previewPanel.style.setProperty("opacity", "1", "important");
+        } catch (error) {
+          console.error("Document preview failed:", error);
+          toast("Preview could not be opened: " + error.message, "err");
+        }
+      }
+
       function previewDoc() {
-        const data = collectDoc();
-        currentPV = data;
-        document.getElementById("pv-title").textContent =
-          data.type + " Preview " + data.number;
-        document.getElementById("pv-body").innerHTML = buildPVHTML(data);
-        document.getElementById("pv-modal").classList.add("open");
+        openDocumentPreview(collectDoc());
       }
       function dlPreview() {
         if (!currentPV) return;
@@ -1156,6 +1218,7 @@ if (logEl) {
           <p>
             Smart Security. Trusted Protection.<br/>
             EPABX CCTV Door Phone<br/>
+            <b>Address: </b>House Number - 293, Gali No. - 14, Anand Nagar, Nithari<br/>
             v.securetechsolution@gmail.com
           </p>
         </div>
@@ -1257,22 +1320,24 @@ if (logEl) {
         doc.setFont("helvetica", "normal");
         doc.setTextColor(180, 210, 200);
         doc.text("Smart Security. Trusted Protection.", 42, 20);
-doc.text("EPABX CCTV Door Phone", 42, 26);
-doc.text("v.securetechsolution@gmail.com", 42, 32);
+doc.setFontSize(7);
+doc.text("EPABX CCTV Door Phone", 42, 25);
+doc.text(COMPANY_ADDRESS, 42, 30);
+doc.text("v.securetechsolution@gmail.com", 42, 35);
 
-doc.setFontSize(7.5);
+doc.setFontSize(7);
 doc.setFont("helvetica", "bold");
 doc.setTextColor(210, 230, 220);
 doc.text(
   "Bank: Canara Bank  |  A/c Holder: Pratyush Jha",
   42,
-  39,
+  41,
 );
 
 doc.text(
   "A/c No.: 110178631879  |  IFSC: CNRB0008597",
   42,
-  45,
+  46,
 );
 
         // Document title / meta
@@ -1592,7 +1657,7 @@ if (d.notes && d.notes.trim()) {
         filtered.forEach((r) => {
           const tr = document.createElement("tr");
           const bc = r.type === "Quotation" ? "bq" : "bi";
-          tr.innerHTML = `<td><span class="badge ${bc}">${r.type}</span></td><td style="font-family:var(--mono);font-size:.8rem">${r.number || ""}</td><td style="color:var(--muted);font-size:.82rem">${fD(r.date)}</td><td>${r.clientName || ""}</td><td>${r.clientSite || ""}</td><td style="text-align:right;font-family:var(--mono);font-weight:700;color:var(--navy)">${fR(r.grand || 0)}</td><td style="text-align:center"><div class="btn-row" style="justify-content:center"><button class="btn bo btn-sm" onclick='previewRecord(${JSON.stringify(r).replace(/'/g, "&#39;")})'>View</button><button class="btn bt btn-sm" onclick='downloadRecord(${JSON.stringify(r).replace(/'/g, "&#39;")})'>PDF</button><button class="btn bdo btn-sm" onclick="deleteRecord('${String(r.id).replace(/'/g, "\\'")}')">Delete</button></div></td>`;
+          tr.innerHTML = `<td><span class="badge ${bc}">${r.type}</span></td><td style="font-family:var(--mono);font-size:.8rem">${r.number || ""}</td><td style="color:var(--muted);font-size:.82rem">${fD(r.date)}</td><td>${r.clientName || ""}</td><td>${r.clientSite || ""}</td><td style="text-align:right;font-family:var(--mono);font-weight:700;color:var(--navy)">${fR(r.grand || 0)}</td><td style="text-align:center"><div class="btn-row" style="justify-content:center"><button class="btn bo btn-sm" onclick="previewRecordById('${encodeURIComponent(String(r.id))}')">View</button><button class="btn bt btn-sm" onclick="downloadRecordById('${encodeURIComponent(String(r.id))}')">PDF</button><button class="btn bdo btn-sm" onclick="deleteRecord('${String(r.id).replace(/'/g, "\\'")}')">Delete</button></div></td>`;
           tbody.appendChild(tr);
         });
       }
@@ -1639,18 +1704,40 @@ if (d.notes && d.notes.trim()) {
           tbody.appendChild(tr);
         });
       }
-      function previewRecord(data) {
-        if (!data) return;
-        currentPV = data;
-        document.getElementById("pv-title").textContent =
-          data.type + " " + data.number;
-        document.getElementById("pv-body").innerHTML = buildPVHTML(data);
-        document.getElementById("pv-modal").classList.add("open");
+      function previewRecordById(encodedId) {
+        const id = decodeURIComponent(encodedId);
+        const record = records.find((r) => String(r.id) === id);
+        if (!record) {
+          toast("This record could not be found. Refresh records and try again.", "err");
+          return;
+        }
+        openDocumentPreview(record);
       }
+
+      function previewRecord(data) {
+        openDocumentPreview(data);
+      }
+
+      function downloadRecordById(encodedId) {
+        const id = decodeURIComponent(encodedId);
+        const record = records.find((r) => String(r.id) === id);
+        if (!record) {
+          toast("This record could not be found. Refresh records and try again.", "err");
+          return;
+        }
+        downloadRecord(record);
+      }
+
       function downloadRecord(data) {
         if (!data) return;
-        generatePDF(data).save(data.type + " - " + data.number + ".pdf");
-        toast("PDF downloaded.", "ok");
+        try {
+          const safeData = preparePreviewData(data);
+          generatePDF(safeData).save(safeData.type + " - " + safeData.number + ".pdf");
+          toast("PDF downloaded.", "ok");
+        } catch (error) {
+          console.error("PDF generation failed:", error);
+          toast("PDF could not be generated: " + error.message, "err");
+        }
       }
       function showExpense(data) {
         if (!data) return;

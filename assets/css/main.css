@@ -701,6 +701,21 @@
       .modal-bg.open {
         display: flex;
       }
+      /* Keep the document preview panel visible above its backdrop. */
+      #pv-modal.open {
+        display: flex !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        z-index: 10000 !important;
+      }
+      #pv-modal.open > .modal {
+        display: block !important;
+        position: relative !important;
+        z-index: 1 !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        background: var(--card, #fff) !important;
+      }
       .modal {
         background: var(--card);
         border-radius: var(--radius-lg);
