@@ -484,6 +484,14 @@
             ↻ Sync from Drive
           </button>
         </div>
+        <div class="sbar" style="align-items:center;justify-content:space-between;margin:0 0 1rem">
+          <label for="records-view-select" style="font-weight:700;color:var(--navy)">Records category</label>
+          <select id="records-view-select" class="flt" style="min-width:220px" onchange="setRecordsView(this.value)">
+            <option value="documents">Quotations & Invoices</option>
+            <option value="expenses">Expenses</option>
+          </select>
+        </div>
+        <div id="records-docs-panel">
         <div class="card">
           <div class="card-title">📋 Quotations & Invoices</div>
           <div class="sbar">
@@ -537,6 +545,8 @@
             <p>No documents yet. Create a quotation or invoice.</p>
           </div>
         </div>
+        </div>
+        <div id="records-expenses-panel" style="display:none">
         <div class="card">
           <div class="card-title">💸 Expense Records</div>
           <div class="sbar">
@@ -597,6 +607,7 @@
             <div class="ei">💸</div>
             <p>No expenses logged yet.</p>
           </div>
+        </div>
         </div>
       </div>
     </div>

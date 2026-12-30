@@ -111,6 +111,7 @@ async function syncRecordsToBackend() {
 }
 
       let counters = { Q: 1, INV: 1, EXP: 1 };
+      let editingRecordId = null;
       let gtoken = null,
         currentPV = null,
         iCount = 0,
@@ -182,27 +183,15 @@ function save() {
       function hideModal(modal) {
         if (!modal) return;
         modal.classList.remove("open");
-        // Preview uses inline !important styles while opening. Clear them so
-        // the normal .modal-bg { display: none } rule can hide it again.
         if (modal.id === "pv-modal") {
-          ["display", "visibility", "opacity", "z-index"].forEach((prop) =>
-            modal.style.removeProperty(prop),
-          );
+          ["display", "visibility", "opacity", "z-index"].forEach((prop) => modal.style.removeProperty(prop));
           const panel = modal.querySelector(".modal");
-          if (panel) {
-            ["display", "position", "z-index", "visibility", "opacity"].forEach(
-              (prop) => panel.style.removeProperty(prop),
-            );
-          }
+          if (panel) ["display", "position", "z-index", "visibility", "opacity"].forEach((prop) => panel.style.removeProperty(prop));
         }
       }
-      function closeMod(id) {
-        hideModal(document.getElementById(id));
-      }
+      function closeMod(id) { hideModal(document.getElementById(id)); }
       document.querySelectorAll(".modal-bg").forEach((b) =>
-        b.addEventListener("click", function (e) {
-          if (e.target === this) hideModal(this);
-        }),
+        b.addEventListener("click", function (e) { if (e.target === this) hideModal(this); }),
       );
 
       function safeParse(raw) {
@@ -846,7 +835,7 @@ if (logEl) {
         );
         const gst = gstOn ? (sub * gstRate) / 100 : 0;
         return {
-          id: "doc-" + Date.now(),
+          id: editingRecordId || "doc-" + Date.now(),
           kind: "doc",
           type: document.getElementById("doc-type").value,
           number: document.getElementById("doc-number").value.trim(),
@@ -903,6 +892,7 @@ if (logEl) {
         }
         const k = data.type === "Invoice" ? "INV" : "Q";
         pushRecord(data);
+        finishRecordEdit();
         syncCountersFromRecords();
         counters[k] = Math.max(
           parseInt(counters[k] || 1, 10),
@@ -941,6 +931,7 @@ if (logEl) {
         }
         const k = data.type === "Invoice" ? "INV" : "Q";
         pushRecord(data);
+        finishRecordEdit();
         syncCountersFromRecords();
         counters[k] = Math.max(
           parseInt(counters[k] || 1, 10),
@@ -1025,7 +1016,7 @@ if (logEl) {
           return null;
         }
         return {
-          id: "exp-" + Date.now(),
+          id: editingRecordId || "exp-" + Date.now(),
           kind: "expense",
           type: "Expense",
           date: document.getElementById("e-date").value,
@@ -1052,6 +1043,7 @@ if (logEl) {
         const e = collectExpense();
         if (!e) return;
         pushRecord(e);
+        finishRecordEdit();
         syncCountersFromRecords();
         counters.EXP = Math.max(
           parseInt(counters.EXP || 1, 10),
@@ -1073,6 +1065,7 @@ if (logEl) {
           if (!gtoken) return;
         }
         pushRecord(e);
+        finishRecordEdit();
         syncCountersFromRecords();
         counters.EXP = Math.max(
           parseInt(counters.EXP || 1, 10),
@@ -1121,14 +1114,9 @@ if (logEl) {
           const previewBody = document.getElementById("pv-body");
           const previewModal = document.getElementById("pv-modal");
           const previewPanel = previewModal?.querySelector(".modal");
-          if (!previewBody || !previewModal || !previewPanel) {
-            throw new Error("Preview modal elements are missing from the page.");
-          }
-
+          if (!previewBody || !previewModal || !previewPanel) throw new Error("Preview modal elements are missing from the page.");
           previewBody.innerHTML = buildPVHTML(safeData);
           previewModal.classList.add("open");
-          // Force the preview layer above the app UI in case another stylesheet
-          // overrides the generic modal rules.
           previewModal.style.setProperty("display", "flex", "important");
           previewModal.style.setProperty("visibility", "visible", "important");
           previewModal.style.setProperty("opacity", "1", "important");
@@ -1218,7 +1206,7 @@ if (logEl) {
           <p>
             Smart Security. Trusted Protection.<br/>
             EPABX CCTV Door Phone<br/>
-            <b>Address: </b>House Number - 293, Gali No. - 14, Anand Nagar, Nithari<br/>
+            <b>Address:</b>House Number - 293, Gali No. - 14, Anand Nagar, Nithari<br/>
             v.securetechsolution@gmail.com
           </p>
         </div>
@@ -1618,9 +1606,52 @@ if (d.notes && d.notes.trim()) {
         if (c.includes("rent")) return "cat-rent";
         return "cat-misc";
       }
-      function filterRecords() {
-        renderRecords();
+      function setRecordsView(view) {
+        const docs = document.getElementById("records-docs-panel");
+        const expenses = document.getElementById("records-expenses-panel");
+        if (docs) docs.style.display = view === "expenses" ? "none" : "block";
+        if (expenses) expenses.style.display = view === "expenses" ? "block" : "none";
+        if (view === "expenses") renderExpenses(); else renderRecords();
       }
+      function editDocumentRecord(id) {
+        const data = records.find(r => String(r.id) === String(id) && r.kind === "doc");
+        if (!data) return toast("Document not found.", "err");
+        editingRecordId = String(data.id);
+        document.getElementById("doc-type").value = data.type || "Quotation";
+        document.getElementById("doc-number").value = data.number || "";
+        document.getElementById("doc-date").value = data.date || today();
+        document.getElementById("cn").value = data.clientName || "";
+        document.getElementById("cp").value = data.clientPhone || "";
+        document.getElementById("ca").value = data.clientAddress || "";
+        document.getElementById("dn").value = data.notes || "";
+        document.getElementById("items-body").innerHTML = "";
+        iCount = 0;
+        (Array.isArray(data.items) ? data.items : []).forEach(it => addItem(it.desc || "", it.brand || "", Number(it.qty || 1), Number(it.price || 0)));
+        if (!data.items?.length) addItem();
+        document.getElementById("gst-tog").checked = !!data.gstOn;
+        document.getElementById("gst-rate").value = String(data.gstRate || 18);
+        recalc();
+        showTab("quotation");
+        toast("Editing " + (data.type || "document") + " " + (data.number || ""), "ok");
+      }
+      function editExpenseRecord(id) {
+        const data = records.find(r => String(r.id) === String(id) && (r.kind === "expense" || r.type === "Expense"));
+        if (!data) return toast("Expense not found.", "err");
+        editingRecordId = String(data.id);
+        document.getElementById("e-date").value = data.date || today();
+        document.getElementById("e-cat").value = data.category || "Miscellaneous";
+        document.getElementById("e-amount").value = data.amount ?? data.grand ?? "";
+        document.getElementById("e-vendor").value = data.vendor || "";
+        document.getElementById("e-pay").value = data.payment || "Cash";
+        document.getElementById("e-status").value = data.status || "Paid";
+        document.getElementById("e-invno").value = data.invoiceNo || "";
+        document.getElementById("e-proj").value = data.project || "";
+        document.getElementById("e-desc").value = data.desc || "";
+        showTab("expenses");
+        toast("Editing expense. Save to update the existing record.", "ok");
+      }
+      function finishRecordEdit() { editingRecordId = null; }
+      function filterRecords() { renderRecords(); }
       function renderRecords() {
         const docs = records.filter((r) => r.kind === "doc");
         const search = (
@@ -1657,7 +1688,7 @@ if (d.notes && d.notes.trim()) {
         filtered.forEach((r) => {
           const tr = document.createElement("tr");
           const bc = r.type === "Quotation" ? "bq" : "bi";
-          tr.innerHTML = `<td><span class="badge ${bc}">${r.type}</span></td><td style="font-family:var(--mono);font-size:.8rem">${r.number || ""}</td><td style="color:var(--muted);font-size:.82rem">${fD(r.date)}</td><td>${r.clientName || ""}</td><td>${r.clientSite || ""}</td><td style="text-align:right;font-family:var(--mono);font-weight:700;color:var(--navy)">${fR(r.grand || 0)}</td><td style="text-align:center"><div class="btn-row" style="justify-content:center"><button class="btn bo btn-sm" onclick="previewRecordById('${encodeURIComponent(String(r.id))}')">View</button><button class="btn bt btn-sm" onclick="downloadRecordById('${encodeURIComponent(String(r.id))}')">PDF</button><button class="btn bdo btn-sm" onclick="deleteRecord('${String(r.id).replace(/'/g, "\\'")}')">Delete</button></div></td>`;
+          tr.innerHTML = `<td><span class="badge ${bc}">${r.type}</span></td><td style="font-family:var(--mono);font-size:.8rem">${r.number || ""}</td><td style="color:var(--muted);font-size:.82rem">${fD(r.date)}</td><td>${r.clientName || ""}</td><td>${r.clientSite || ""}</td><td style="text-align:right;font-family:var(--mono);font-weight:700;color:var(--navy)">${fR(r.grand || 0)}</td><td style="text-align:center"><div class="btn-row" style="justify-content:center"><button class="btn bn btn-sm" onclick="editDocumentRecord('${String(r.id).replace(/'/g, "\'")}')">Modify</button><button class="btn bo btn-sm" onclick="previewRecordById('${encodeURIComponent(String(r.id))}')">View PDF</button><button class="btn bdo btn-sm" onclick="deleteRecord('${String(r.id).replace(/'/g, "\\'")}')">Delete</button></div></td>`;
           tbody.appendChild(tr);
         });
       }
@@ -1700,7 +1731,7 @@ if (d.notes && d.notes.trim()) {
           : "block";
         filtered.forEach((r) => {
           const tr = document.createElement("tr");
-          tr.innerHTML = `<td>${fD(r.date)}</td><td><span class="badge ${categoryClass(r.category)}">${r.category || "Miscellaneous"}</span></td><td>${r.vendor || ""}</td><td>${r.desc || ""}</td><td>${r.payment || ""}</td><td><span class="badge ${r.status === "Pending" ? "bpend" : "bp"}">${r.status || "Paid"}</span></td><td style="text-align:right;font-family:var(--mono);font-weight:700;color:var(--warning)">${fR(r.amount || r.grand || 0)}</td><td style="text-align:center"><div class="btn-row" style="justify-content:center"><button class="btn bo btn-sm" onclick='showExpense(${JSON.stringify(r).replace(/'/g, "&#39;")})'>View</button><button class="btn bdo btn-sm" onclick="deleteRecord('${String(r.id).replace(/'/g, "\\'")}')">Delete</button></div></td>`;
+          tr.innerHTML = `<td>${fD(r.date)}</td><td><span class="badge ${categoryClass(r.category)}">${r.category || "Miscellaneous"}</span></td><td>${r.vendor || ""}</td><td>${r.desc || ""}</td><td>${r.payment || ""}</td><td><span class="badge ${r.status === "Pending" ? "bpend" : "bp"}">${r.status || "Paid"}</span></td><td style="text-align:right;font-family:var(--mono);font-weight:700;color:var(--warning)">${fR(r.amount || r.grand || 0)}</td><td style="text-align:center"><div class="btn-row" style="justify-content:center"><button class="btn bn btn-sm" onclick="editExpenseRecord('${String(r.id).replace(/'/g, "\'")}')">Modify</button><button class="btn bo btn-sm" onclick='showExpense(${JSON.stringify(r).replace(/'/g, "&#39;")})'>View</button><button class="btn bdo btn-sm" onclick="deleteRecord('${String(r.id).replace(/'/g, "\\'")}')">Delete</button></div></td>`;
           tbody.appendChild(tr);
         });
       }
