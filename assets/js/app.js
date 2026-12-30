@@ -1265,7 +1265,7 @@ if (logEl) {
           <p>
             Smart Security. Trusted Protection.<br/>
             EPABX CCTV Door Phone<br/>
-            <b>Address:</b>House Number - 293, Gali No. - 14, Anand Nagar, Nithari<br/>
+            <b>Address: </b>House Number - 293, Gali No. - 14, Anand Nagar, Nithari<br/>
             v.securetechsolution@gmail.com
           </p>
         </div>
