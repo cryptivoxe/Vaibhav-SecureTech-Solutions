@@ -39,13 +39,19 @@ const API_BASE = "https://vaibhav-securetech-solutions.onrender.com/api";
 const COMPANY_ADDRESS = "Address: House Number - 293, Gali No. - 14, Anand Nagar, Nithari";
 
 let backendSaveTimer = null;
-let backendAuthToken = sessionStorage.getItem("vst_backend_token") || "";
+// sessionStorage survives page reloads in the same tab, and is cleared when that tab/session ends.
+let backendAuthToken = "";
+try {
+  backendAuthToken = sessionStorage.getItem("vst_backend_token") || "";
+} catch (error) {
+  console.warn("Session storage is unavailable; passcode will be required.", error);
+}
 let backendUnlocked = false;
 
 function showBackendLock(message = "Enter passcode to load company records.") {
   backendUnlocked = false;
   backendAuthToken = "";
-  sessionStorage.removeItem("vst_backend_token");
+  try { sessionStorage.removeItem("vst_backend_token"); } catch (error) { console.warn("Could not clear stored session token.", error); }
   const gate = document.getElementById("backend-lock");
   const msg = document.getElementById("backend-lock-message");
   if (msg) msg.textContent = message;
@@ -73,7 +79,7 @@ async function unlockBackend() {
       throw new Error(result.error || "Incorrect passcode.");
     }
     backendAuthToken = result.token;
-    sessionStorage.setItem("vst_backend_token", backendAuthToken);
+    try { sessionStorage.setItem("vst_backend_token", backendAuthToken); } catch (error) { console.warn("Could not persist session token; this tab may require another unlock after reload.", error); }
     backendUnlocked = true;
     if (input) input.value = "";
     const gate = document.getElementById("backend-lock");
