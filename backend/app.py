@@ -4,9 +4,74 @@ from flask_cors import CORS
 from supabase_client import supabase
 import json
 from pathlib import Path
+import os
+import hmac
+import time
+from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 
 app = Flask(__name__)
-CORS(app)
+CORS(app, allow_headers=["Content-Type", "Authorization"])
+
+AUTH_TOKEN_MAX_AGE = 12 * 60 * 60  # 12 hours
+_failed_unlocks = {}
+
+
+def get_auth_serializer():
+    secret = os.environ.get("AUTH_SECRET_KEY")
+    if not secret:
+        raise RuntimeError("AUTH_SECRET_KEY is not configured on the server")
+    return URLSafeTimedSerializer(secret, salt="vst-backend-access")
+
+
+@app.before_request
+def protect_api_routes():
+    # The public health endpoint and passcode exchange stay accessible.
+    if not request.path.startswith("/api/") or request.path == "/api/auth/unlock":
+        return None
+    if request.method == "OPTIONS":
+        return None
+
+    auth_header = request.headers.get("Authorization", "")
+    if not auth_header.startswith("Bearer "):
+        return jsonify({"success": False, "error": "Database access is locked"}), 401
+
+    token = auth_header.split(" ", 1)[1].strip()
+    try:
+        payload = get_auth_serializer().loads(token, max_age=AUTH_TOKEN_MAX_AGE)
+        if payload.get("access") is not True:
+            raise BadSignature("Invalid access token")
+    except SignatureExpired:
+        return jsonify({"success": False, "error": "Session expired. Unlock again."}), 401
+    except (BadSignature, RuntimeError):
+        return jsonify({"success": False, "error": "Invalid or unavailable access token"}), 401
+
+
+@app.route("/api/auth/unlock", methods=["POST"])
+def unlock_database():
+    configured_passcode = os.environ.get("APP_PASSCODE")
+    if not configured_passcode:
+        return jsonify({"success": False, "error": "Passcode is not configured on the server"}), 503
+
+    ip = request.remote_addr or "unknown"
+    now = time.time()
+    attempts = [stamp for stamp in _failed_unlocks.get(ip, []) if now - stamp < 15 * 60]
+    if len(attempts) >= 5:
+        _failed_unlocks[ip] = attempts
+        return jsonify({"success": False, "error": "Too many attempts. Try again in 15 minutes."}), 429
+
+    body = request.get_json(silent=True) or {}
+    submitted_passcode = str(body.get("passcode", ""))
+    if not hmac.compare_digest(submitted_passcode, configured_passcode):
+        attempts.append(now)
+        _failed_unlocks[ip] = attempts
+        return jsonify({"success": False, "error": "Incorrect passcode"}), 401
+
+    _failed_unlocks.pop(ip, None)
+    try:
+        token = get_auth_serializer().dumps({"access": True})
+    except RuntimeError as error:
+        return jsonify({"success": False, "error": str(error)}), 503
+    return jsonify({"success": True, "token": token, "expires_in": AUTH_TOKEN_MAX_AGE})
 
 
 @app.route("/", methods=["GET"])

@@ -39,12 +39,63 @@ const API_BASE = "https://vaibhav-securetech-solutions.onrender.com/api";
 const COMPANY_ADDRESS = "Address: House Number - 293, Gali No. - 14, Anand Nagar, Nithari";
 
 let backendSaveTimer = null;
+let backendAuthToken = sessionStorage.getItem("vst_backend_token") || "";
+let backendUnlocked = false;
+
+function showBackendLock(message = "Enter passcode to load company records.") {
+  backendUnlocked = false;
+  backendAuthToken = "";
+  sessionStorage.removeItem("vst_backend_token");
+  const gate = document.getElementById("backend-lock");
+  const msg = document.getElementById("backend-lock-message");
+  if (msg) msg.textContent = message;
+  if (gate) gate.style.display = "flex";
+}
+
+async function unlockBackend() {
+  const input = document.getElementById("backend-passcode");
+  const button = document.getElementById("backend-unlock-btn");
+  const message = document.getElementById("backend-lock-message");
+  const passcode = input ? input.value.trim() : "";
+  if (!passcode) {
+    if (message) message.textContent = "Please enter the passcode.";
+    return;
+  }
+  if (button) { button.disabled = true; button.textContent = "Checking..."; }
+  try {
+    const response = await fetch(`${API_BASE}/auth/unlock`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ passcode })
+    });
+    const result = await response.json();
+    if (!response.ok || !result.token) {
+      throw new Error(result.error || "Incorrect passcode.");
+    }
+    backendAuthToken = result.token;
+    sessionStorage.setItem("vst_backend_token", backendAuthToken);
+    backendUnlocked = true;
+    if (input) input.value = "";
+    const gate = document.getElementById("backend-lock");
+    if (gate) gate.style.display = "none";
+    await loadBackendRecords();
+    runDeepRecovery(false);
+    toast("Database unlocked successfully.", "ok");
+  } catch (error) {
+    showBackendLock(error.message || "Could not unlock database.");
+    if (message) message.textContent = error.message || "Could not unlock database.";
+  } finally {
+    if (button) { button.disabled = false; button.textContent = "Unlock Database"; }
+  }
+}
 
 async function apiRequest(endpoint, options = {}) {
+  if (!backendAuthToken) throw new Error("Database is locked. Enter the passcode first.");
   const response = await fetch(`${API_BASE}${endpoint}`, {
     ...options,
     headers: {
       "Content-Type": "application/json",
+      "Authorization": `Bearer ${backendAuthToken}`,
       ...(options.headers || {})
     }
   });
@@ -52,6 +103,7 @@ async function apiRequest(endpoint, options = {}) {
   const result = await response.json();
 
   if (!response.ok) {
+    if (response.status === 401) showBackendLock("Session expired. Enter the passcode again.");
     throw new Error(result.error || result.message || "API request failed");
   }
 
@@ -79,6 +131,7 @@ async function loadBackendRecords() {
 }
 
 async function syncRecordsToBackend() {
+  if (!backendUnlocked || !backendAuthToken) return;
   const result = await apiRequest("/records");
   const remoteRecords = result.records || [];
 
@@ -2235,32 +2288,31 @@ async function deleteRecord(id) {
 window.onload = async function () {
   try {
     await loadLogo();
-
-    await loadBackendRecords();
-
     document.getElementById("e-date").value = today();
-
     initDocNum();
     updateDocNum();
-
-    if (!document.getElementById("items-body").children.length) {
-      addItem();
-    }
-
+    if (!document.getElementById("items-body").children.length) addItem();
     recalc();
-    runDeepRecovery(false);
 
-    toast("Database connected successfully!", "ok");
-
+    // Keep the frontend usable, but never fetch or expose shared DB records until unlocked.
+    if (backendAuthToken) {
+      backendUnlocked = true;
+      try {
+        await loadBackendRecords();
+        runDeepRecovery(false);
+        document.getElementById("backend-lock").style.display = "none";
+        toast("Database connected successfully!", "ok");
+      } catch (error) {
+        showBackendLock(error.message || "Session expired. Enter the passcode again.");
+      }
+    } else {
+      showBackendLock();
+    }
   } catch (error) {
-    console.error("Backend loading failed:", error);
-
-    toast(
-      "Could not load database records: " + error.message,
-      "err"
-    );
+    console.error("App initialization failed:", error);
+    showBackendLock("App loaded, but database access is locked.");
   }
-};  
+};
 
 // Register the PWA service worker only on secure origins (HTTPS or localhost).
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
